@@ -283,6 +283,29 @@ Hasil yang diharapkan:
 
 ## 8. Matriks Status Hasil Smoke Test (aktual)
 
+### 8.1 Catatan Operasional: `pg_hba.conf` & Kredensial `migrator`
+
+Container `hs-postgres` menjalankan PostgreSQL dengan `pg_hba.conf` yang membedakan autentikasi berdasarkan sumber koneksi (verifikasi read-only via `rtk docker exec hs-postgres cat /var/lib/postgresql/data/pg_hba.conf`):
+
+| Sumber | Metode Autentikasi | Keterangan |
+|--------|-------------------|------------|
+| `127.0.0.1/32` (container-local) | `trust` | `psql` di dalam container tidak butuh password |
+| `all` (non-localhost, termasuk port published `127.0.0.1:5432` dari host) | `scram-sha-256` | `node-pg` dari host butuh password yang benar |
+
+Perilaku `SecretsService` terkait `MIGRATOR_PASSWORD_FILE`:
+- `getSecret('MIGRATOR_PASSWORD_FILE')` menggunakan nilai env var `MIGRATOR_PASSWORD_FILE` sebagai **nama file** di dalam `SECRETS_DIR` (bukan isi env var itu sendiri sebagai password).
+- File secret dibaca dan di-`trim()` (termasuk `\r` dan `\n`) sebelum digunakan sebagai password DB.
+- Jika file secret berisi `\r` diakhir (Windows line ending) dan tidak di-`trim()`, autentikasi `node-pg` akan gagal dengan `password authentication failed` meski `psql` berhasil.
+
+Checklist Vault Handoff (deploy berikutnya, jangan simpan nilai aktual di Git):
+- [ ] Simpan nilai aktual `migrator` password di vault tim (luar Git), bukan di repo.
+- [ ] Pastikan file secret di `SECRETS_DIR` tidak memiliki trailing `\r` (gunakan `tr -d '\r\n'` saat menulis file).
+- [ ] Pastikan `MIGRATOR_PASSWORD_FILE` di `.env` menunjuk ke nama file yang benar di `SECRETS_DIR`.
+- [ ] Jika password `migrator` dirotasi, jalankan `ALTER ROLE migrator WITH PASSWORD '<baru>'` di `hs-postgres` dan update file secret sesuai.
+- [ ] Verifikasi dengan `seed:run` (2x berurutan) untuk memastikan idempotency dan autentikasi node-pg berfungsi.
+
+---
+
 | Target | Status | Keterangan |
 |--------|--------|------------|
 | `hs-postgres` (kontainer) | `VERIFIED_LIVE` | `Up (healthy)`, port `127.0.0.1:5432` terjangkau, `pg_isready` OK |
