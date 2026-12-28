@@ -304,6 +304,71 @@ Checklist Vault Handoff (deploy berikutnya, jangan simpan nilai aktual di Git):
 - [ ] Jika password `migrator` dirotasi, jalankan `ALTER ROLE migrator WITH PASSWORD '<baru>'` di `hs-postgres` dan update file secret sesuai.
 - [ ] Verifikasi dengan `seed:run` (2x berurutan) untuk memastikan idempotency dan autentikasi node-pg berfungsi.
 
+### 8.2 Konsistensi Artefak Ekspor OpenAPI (`openapi/swagger.json`) di CI/CD
+
+Repositori ini **tidak memiliki file CI/CD workflow** (tidak ada `.github/workflows/` atau GitLab CI). Artefak OpenAPI dihasilkan secara lokal melalui skrip `openapi:export` dan **tidak di-track di Git**.
+
+#### Skrip Ekspor (`package.json:29`)
+```bash
+npm run openapi:export
+```
+Yang dijalankan secara expand:
+```bash
+node --experimental-vm-modules -r ts-node/register -r tsconfig-paths/register src/openapi/export.ts
+```
+
+#### Kebijakan Git
+- Direktori `openapi/` sudah tercantum di `.gitignore:16` (`openapi/`)
+- Artek `openapi/swagger.json` adalah build artifact yang dapat dihasilkan ulang, **tidak boleh di-commit**
+- Commit `b213ca4` (`fase-0`) tidak melacak file `openapi/`
+
+#### Validasi JSON Minimal (saat rilis)
+Setelah menjalankan `npm run openapi:export`, validasi bahwa file hasil ekspor bukan kosong/korup:
+```bash
+# 1. Ekspor artefak
+npm run openapi:export
+
+# 2. Validasi JSON yang dapat di-parse
+node -e "JSON.parse(require('fs').readFileSync('openapi/swagger.json','utf8')); console.log('openapi/swagger.json: valid JSON')"
+
+# 3. Validasi berisikan setidaknya path dan info
+node -e "const d=JSON.parse(require('fs').readFileSync('openapi/swagger.json','utf8')); if(!d.openapi||!d.paths||!d.info)throw new Error('openapi/swagger.json: struktur tidak lengkap'); console.log('openapi/swagger.json: struktur lengkap')"
+```
+
+#### Rekomendasi CI/CD (belum diimplementasikan)
+Jika repo menambahkan workflow CI/CD di masa depan, tambahkan langkah berikut pada job rilis:
+1. `npm ci` (atau `npm install`)
+2. `npm run build`
+3. `npm run openapi:export`
+4. Jalankan validasi JSON minimal di atas
+5. Unggah `openapi/swagger.json` sebagai artefak rilis (bukan commit ke Git)
+
+Pastikan environment variabel yang dibutuhkan (`SECRETS_DIR`, `DB_PASSWORD_FILE`, `MIGRATOR_PASSWORD_FILE`, `LLM_API_KEY_FILE`, `CRYPTO_ACTIVE_KEY_ID`, `CRYPTO_KEY_*`) tersedia di CI secrets, **tidak** dicetak ke log.
+
+### 8.3 Kebijakan Rotasi Kunci API NVIDIA NIM (`nvapi-...`)
+
+#### Frekuensi & Trigger Rotasi
+- Rotasi kunci API NVIDIA NIM dilakukan secara berkala (mis. tiap 90 hari) atau segera jika ada indikasi kompromi/kunci bocor.
+- Rotasi juga dilakukan saat anggota tim yang memiliki akses kunci keluar dari proyek.
+
+#### Langkah Rotasi (di luar Git)
+1. Generate kunci API baru di portal NVIDIA NIM (`https://integrate.api.nvidia.com`).
+2. Ganti isi file `secrets/llm-api-key` dengan kunci baru (gunakan `tr -d '\r\n'` saat menulis file, jangan simpan nilai aktual di Git).
+3. Restart aplikasi yang menggunakan `LlmService` agar kunci baru termuat (file secret dibaca saat inisialisasi `SecretsService`).
+4. Verifikasi aplikasi masih dapat terhubung ke NVIDIA NIM melalui smoke check (tanpa mencetak kunci ke log).
+5. Cabut kunci lama di portal NVIDIA NIM setelah konfirmasi aplikasi berjalan dengan kunci baru.
+
+#### Zero-Downtime / Restart Check
+- `LlmService` membaca kunci saat konstruktor dipanggil; restart proses diperlukan agar kunci baru aktif.
+- Pastikan hanya satu instansi yang di-restart pada satu waktu jika aplikasi berjalan dengan beberapa replika.
+
+#### Larangan Keamanan
+- **Jangan** mencetak nilai kunci API (`nvapi-...`) ke stdout/log/commit/dokumen.
+- **Jangan** commit file `secrets/llm-api-key` ke Git (sudah tercakup oleh `.gitignore:13` `/secrets/`).
+- Gunakan `getConfigSummary()` dari `LlmService` untuk memeriksa apakah kunci sudah diset (`apiKeySet: true`) tanpa mengekspos nilainya.
+
+Status pemindahan nilai kunci ke vault tim eksternal: **belum dapat diverifikasi dari repo** (`PENDING_EXTERNAL_VAULT_HANDOFF`).
+
 ---
 
 | Target | Status | Keterangan |
