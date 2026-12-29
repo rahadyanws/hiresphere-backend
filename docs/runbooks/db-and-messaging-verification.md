@@ -388,7 +388,7 @@ Status pemindahan nilai kunci ke vault tim eksternal: **DEFERRED_TO_DEPLOYMENT**
 | `openapi:export` | Bug diperbaiki, live diblokir | Bug path `require('../../app.module')` → `require('../app.module')` telah diperbaiki. Eksekusi live diblokir karena `NestFactory.create(AppModule)` tidak menyelesaikan inisialisasi dalam `ts-node` standalone (exit 1). File `openapi/swagger.json` belum terselesaikan via CLI ini. |
 | `npm run lint` | `VERIFIED_LIVE` | `oxlint --type-aware src/ test/` exit 0 |
 | `npm run build` | `VERIFIED_LIVE` | `nest build` exit 0 |
-| `npm test` | `VERIFIED_LIVE` | 7 suite, 64 test lolos, exit 0 |
+| `npm test` | `VERIFIED_LIVE` | 9 suite, 85 test lolos, exit 0 |
 
 ---
 
