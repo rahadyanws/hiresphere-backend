@@ -297,6 +297,8 @@ Perilaku `SecretsService` terkait `MIGRATOR_PASSWORD_FILE`:
 - File secret dibaca dan di-`trim()` (termasuk `\r` dan `\n`) sebelum digunakan sebagai password DB.
 - Jika file secret berisi `\r` diakhir (Windows line ending) dan tidak di-`trim()`, autentikasi `node-pg` akan gagal dengan `password authentication failed` meski `psql` berhasil.
 
+Status Vault Handoff: **DEFERRED_TO_DEPLOYMENT** (proyek masih tahap development lokal; belum ada vault eksternal. Pengelolaan & penyimpanan secret aktual akan dilakukan di vault server saat deployment nanti).
+
 Checklist Vault Handoff (deploy berikutnya, jangan simpan nilai aktual di Git):
 - [ ] Simpan nilai aktual `migrator` password di vault tim (luar Git), bukan di repo.
 - [ ] Pastikan file secret di `SECRETS_DIR` tidak memiliki trailing `\r` (gunakan `tr -d '\r\n'` saat menulis file).
@@ -367,7 +369,7 @@ Pastikan environment variabel yang dibutuhkan (`SECRETS_DIR`, `DB_PASSWORD_FILE`
 - **Jangan** commit file `secrets/llm-api-key` ke Git (sudah tercakup oleh `.gitignore:13` `/secrets/`).
 - Gunakan `getConfigSummary()` dari `LlmService` untuk memeriksa apakah kunci sudah diset (`apiKeySet: true`) tanpa mengekspos nilainya.
 
-Status pemindahan nilai kunci ke vault tim eksternal: **belum dapat diverifikasi dari repo** (`PENDING_EXTERNAL_VAULT_HANDOFF`).
+Status pemindahan nilai kunci ke vault tim eksternal: **DEFERRED_TO_DEPLOYMENT** (proyek masih tahap development lokal; belum ada vault eksternal. Pengelolaan & penyimpanan secret aktual akan dilakukan di vault server saat deployment nanti).
 
 ---
 
