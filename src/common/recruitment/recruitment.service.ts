@@ -8,7 +8,6 @@ import {
   AuditActorType,
   AuditEventInput,
   AuditOutcome,
-  AuditEntry,
 } from '../audit/audit.types';
 import {
   RecruitmentAiInput,
